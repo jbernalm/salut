@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>La meua salut</title>
+  <meta name="theme-color" content="#ebdcc8">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="barra">
+    <button id="b-atras" class="b-icono" aria-label="Atrás" hidden data-ico="caret-left"></button>
+    <h1 id="titulo">La meua salut</h1>
+    <button id="b-editar" class="b-icono" data-accion="editar-ficha" aria-label="Editar" hidden data-ico="pencil-simple"></button>
+    <button id="b-nube" class="b-icono" data-accion="nube" aria-label="Guardar en Drive" data-ico="cloud-slash"></button>
+    <button id="b-ajustes" class="b-icono" data-accion="ajustes" aria-label="Ajustes" data-ico="gear-six"></button>
+  </header>
+  <main id="main">
+    <section id="p-calendario" class="pantalla"></section>
+    <section id="p-medicacion" class="pantalla" hidden></section>
+    <section id="p-documentos" class="pantalla" hidden></section>
+    <section id="p-informes" class="pantalla" hidden></section>
+    <section id="p-ajustes" class="pantalla" hidden></section>
+    <section id="p-sintomas" class="pantalla" hidden></section>
+    <section id="p-med" class="pantalla" hidden></section>
+    <section id="p-ver" class="pantalla" hidden></section>
+    <section id="p-editor" class="pantalla" hidden></section>
+    <section id="p-ayuda" class="pantalla texto" hidden>
+      <h2>Calendario</h2>
+      <p>Toca un día y después <b>+</b> para apuntar algo en él. Los iconos son visitas, crisis y recogidas; con el borde discontinuo, recogidas que faltan por hacer. Los puntos junto al número son usos de medicación puntual.</p>
+      <p>Las franjas son los síntomas: en tonos cálidos los de <b>asma</b> (vía inferior) y en tonos fríos los de <b>rinitis</b> (vía superior). Cuanto más gruesas, más intensos. Con los botones «Asma» y «Rinitis» ves cada síntoma por separado. Si dejas vacía la fecha de fin, la época sigue abierta hasta que pulses <b>Terminó</b>.</p>
+      <h2>Medicación</h2>
+      <p>La <b>continua</b> se da por tomada cada día. Con las unidades del envase y tus recogidas, la app calcula cuándo se acaba y cuándo toca la próxima. Si te saltas una toma, apúntala como olvidada y la fecha se ajusta.</p>
+      <p>La <b>puntual</b> se apunta en cada uso. En «Uso rápido», un toque basta para guardar el uso con la hora actual, y puedes deshacerlo.</p>
+      <p>Para cambiar un medicamento de continuo a puntual, o al revés, edítalo: el historial se conserva.</p>
+      <h2>Informes</h2>
+      <p>Elige un año, los últimos 3, 6 o 12 meses o dos fechas concretas. En «Qué incluye el informe» marcas los apartados que quieres, en pantalla y en el PDF. Son <b>nocturnos</b> los síntomas «Durante la noche» o «24 horas» y los despertares por asma. En la parte de <b>asma</b> solo cuentan las urgencias y los ingresos marcados «Por el asma» y los usos de medicamentos de rescate. Dos usos de corticoides sistémicos con una semana o más de separación son <b>tandas</b> distintas.</p>
+      <p>La <b>rinitis</b> se clasifica según la guía ARIA. Es <b>persistente</b> si dura más de 4 semanas seguidas y más de 4 días por semana; si no, <b>intermitente</b>. Es <b>moderada-grave</b> si marcas algo en «Afecta a»; si no, <b>leve</b>. Es un cálculo con tus datos, no un diagnóstico.</p>
+      <h2>Google Calendar</h2>
+      <p>El evento se crea al enviar los datos a Drive, así que necesitas la hoja configurada y conexión. Solo dice «Cita médica» o «Recoger medicación». Si cambias o borras la cita, el evento también cambia. El de las recogidas se pone a las 10:00.</p>
+      <h2>Documentos</h2>
+      <p>Admite fotos y PDF. Las fotos se ven dentro de la app. Los PDF se descargan para abrirlos con el visor del móvil: esa copia queda sin cifrar en Descargas, así que bórrala cuando no te haga falta.</p>
+      <h2>Seguridad</h2>
+      <ul>
+        <li>La app pide el PIN al abrirse y al volver tras más de 5 minutos. Con 5 fallos, pide la frase.</li>
+        <li><b>Si olvidas la frase, no hay forma de recuperar los datos.</b></li>
+        <li>En un móvil nuevo, elige «Recuperar desde Drive» en la primera pantalla.</li>
+        <li>Tras 10 claves erróneas, el script se bloquea 15 minutos.</li>
+      </ul>
+      <h2>Preparar la hoja de Google</h2>
+      <ol>
+        <li>En el ordenador, crea una hoja de cálculo nueva y abre <b>Extensiones → Apps Script</b>.</li>
+        <li>Borra lo que haya y pega <code>Codigo.gs</code>. En <code>CLAVE</code>, escribe una frase inventada de 20 caracteres o más, distinta de tu frase de cifrado. Guarda.</li>
+        <li>Elige la función <code>preparar</code>, pulsa <b>Ejecutar</b> y acepta los permisos (hoja, Drive y Calendar).</li>
+        <li><b>Implementar → Nueva implementación → Aplicación web</b>. Ejecutar como: <b>Yo</b>. Acceso: <b>Cualquier usuario</b>.</li>
+        <li>Copia la URL que termina en <code>/exec</code> en Ajustes, con la misma clave, y pulsa <b>Probar</b>.</li>
+      </ol>
+    </section>
+  </main>
+  <nav id="nav" aria-label="Secciones">
+    <button data-tab="calendario"><span data-ico="calendar-blank"></span>Calendario</button>
+    <button data-tab="medicacion"><span data-ico="pill"></span>Medicación</button>
+    <button data-tab="documentos"><span data-ico="files"></span>Documentos</button>
+    <button data-tab="informes"><span data-ico="chart-bar"></span>Informes</button>
+  </nav>
+  <div id="modal" hidden><div class="modal-caja" role="dialog" aria-modal="true"></div></div>
+  <div id="aviso" role="status"></div>
+  <script src="iconos.js"></script>
+  <script src="cripto.js"></script>
+  <script src="db.js"></script>
+  <script src="modelo.js"></script>
+  <script src="archivos.js"></script>
+  <script src="sync.js"></script>
+  <script src="bloqueo.js"></script>
+  <script src="vistas.js"></script>
+  <script src="editores.js"></script>
+  <script src="informe.js"></script>
+  <script src="ajustes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
