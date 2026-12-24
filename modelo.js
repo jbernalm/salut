@@ -257,4 +257,4 @@ const M = (() => {
     SINTOMAS, sintomas, sintoma, valido, med, meds, enUso, alDia, pauta, recogidas, seAcaba, proxima, previstas, finEpoca, epocasDe, delDia, eventos, anios, resumen, VIAS, MOMENTOS, LIMITA, FRECUENCIA, IMPACTO, GRUPOS, viasDe, tiene, rinitisDe, claseRinitis, periodo };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).modelo = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).modelo = 'v3';

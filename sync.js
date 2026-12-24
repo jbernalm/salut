@@ -124,4 +124,4 @@ const Sync = (() => {
     alCambiar: (fn) => { oyente = fn; }, get enCurso() { return enCurso; }, estado };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).sync = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).sync = 'v3';

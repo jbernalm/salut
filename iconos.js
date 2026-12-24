@@ -86,4 +86,4 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const num = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s !== '' && isFinite(Number(s)) ? Number(s) : ''; };
 document.querySelectorAll('[data-ico]').forEach(e => { e.innerHTML = ico(e.dataset.ico); });
 
-(self.SALUT_V = self.SALUT_V || {}).iconos = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).iconos = 'v3';

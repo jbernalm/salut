@@ -55,14 +55,14 @@ function pintarInformes() {
     ${incluye('recogidas') && R.envases.size ? `<h2>Recogidas</h2><div class="lista">${[...R.envases].map(([id, x]) => tarj({ icono: 'package', k: M.RECOGIDA.k, attr: `data-accion="ver-med" data-id="${esc(id)}"`, t1: nombreMed(id), t2: `${M.pl(x.n, 'envase', 'envases')} en ${M.pl(x.veces, 'recogida', 'recogidas')}` })).join('')}</div>` : ''}
     ${incluye('documentos') && R.docs.length ? `<h2>Documentos</h2><div class="lista">${R.docs.map((d) => tarjDoc(d)).join('')}</div>` : ''}`;
   Archivos.pintar($('#p-informes'));
-  if (incluye('tiempo')) Tiempo.cargarClima().then((si) => { if (si && pila[pila.length - 1] === 'informes' && !modalActual) { const y = scrollY; pintarInformes(); scrollTo(0, y); } });
+  if (incluye('tiempo')) Tiempo.cargarClima().then((si) => { if (si && pila[pila.length - 1] === 'informes' && !modalActual) { const y = scrollY; pintarInformes(); scrollTo(0, y); } else if ($('#nota-tiempo')) { const p = M.periodo(perActual()); $('#nota-tiempo').textContent = notaTiempo(Tiempo.analisis(p.a, p.b)); } });
 }
 const pct = (n) => (n === null ? '–' : `${n} %`);
-const notaTiempo = (T) => (!T.resto ? (Tiempo.lugares().length ? 'Faltan los datos de los días sin síntomas para comparar.' : 'Guarda tu lugar habitual en Ajustes para comparar con los días sin síntomas.') : T.pocos ? 'Todavía hay pocos comienzos de síntomas para sacar conclusiones: hacen falta 10 o más.' : 'Si el porcentaje de asma o rinitis es claramente mayor que el del resto de días, puede haber relación. Es un indicio, no una prueba: la estación del año también influye.');
+const notaTiempo = (T) => (!T.resto ? Tiempo.sinDias() : T.pocos ? `Todavía no se pueden sacar conclusiones: hacen falta al menos ${Tiempo.POCOS} comienzos de asma o de rinitis y 30 días sin síntomas.` : 'Si el porcentaje de asma o rinitis es claramente mayor que el del resto de días, puede haber relación. Es un indicio, no una prueba: la estación del año también influye.');
 function seccionTiempo(R) {
   const T = Tiempo.analisis(R.a, R.b), p = Tiempo.pendientes().length;
   if (!T.inf && !T.sup) return `<h2>El tiempo</h2><p class="vacio">${p ? 'Buscando el tiempo de tus apuntes…' : 'Ningún comienzo de síntomas de este periodo tiene el tiempo registrado.'}</p>`;
-  return `<h2>El tiempo</h2><div class="tarjeta clima"><table><caption>Con qué frecuencia hubo cada cambio en los 3 días anteriores</caption><thead><tr><th></th><th scope="col">Asma<br><small>${T.inf}</small></th><th scope="col">Rinitis<br><small>${T.sup}</small></th><th scope="col">Sin síntomas<br><small>${T.resto} días</small></th></tr></thead><tbody>${T.filas.map((f) => `<tr><th scope="row">${f.n}</th><td>${pct(f.inf)}</td><td>${pct(f.sup)}</td><td>${pct(f.resto)}</td></tr>`).join('')}</tbody></table></div><p class="nota">${notaTiempo(T)}</p>`;
+  return `<h2>El tiempo</h2><div class="tarjeta clima"><table><caption>Con qué frecuencia hubo cada cambio en los 3 días anteriores</caption><thead><tr><th></th><th scope="col">Asma<br><small>${T.inf}</small></th><th scope="col">Rinitis<br><small>${T.sup}</small></th><th scope="col">Sin síntomas<br><small>${T.resto} días</small></th></tr></thead><tbody>${T.filas.map((f) => `<tr><th scope="row">${f.n}</th><td>${pct(f.inf)}</td><td>${pct(f.sup)}</td><td>${pct(f.resto)}</td></tr>`).join('')}</tbody></table></div><p class="nota" id="nota-tiempo">${esc(notaTiempo(T))}</p>`;
 }
 
 // ---------- PDF mínimo: A4, Helvetica, texto, líneas y rectángulos ----------
@@ -190,4 +190,4 @@ async function exportarPdf() {
   aviso('Informe guardado en Descargas', 3000);
 }
 
-(self.SALUT_V = self.SALUT_V || {}).informe = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).informe = 'v3';

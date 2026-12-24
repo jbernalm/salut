@@ -25,6 +25,7 @@ function pintarAjustes() {
     <section class="bloque"><h3>${ico('cloud-sun')}El tiempo</h3><label class="interruptor"><span>Registrar el tiempo con los síntomas<small>Se envían a Open-Meteo la fecha y una ubicación aproximada (1 km), nunca tus síntomas</small></span><input type="checkbox" role="switch" id="a-tiempo"${a.tiempo ? ' checked' : ''}></label>
       ${!a.tiempo ? '' : `<h4>Lugares (el primero es el habitual)</h4>${Tiempo.lugares().map((l, i) => `<div class="paso">${ico('map-pin')}<span><b>${esc(l.n)}</b></span>${i ? `<button class="redondo" data-accion="lugar-habitual" data-i="${i}" aria-label="Hacer habitual ${esc(l.n)}">${ico('arrow-up')}</button>` : ''}<button class="redondo" data-accion="lugar-quitar" data-i="${i}" aria-label="Quitar ${esc(l.n)}">${ico('x')}</button></div>`).join('') || '<p>Ninguno. Guarda el lugar donde vives para poder comparar.</p>'}
       <div class="botones"><button class="btn" data-accion="lugar-aqui">${ico('map-pin')}Estoy aquí</button><button class="btn" data-accion="lugar-buscar">${ico('magnifying-glass')}Buscar</button></div>
+      <label class="campo"><span>Apunto todos mis síntomas desde</span><input type="date" id="a-desde" min="${M.suma(M.hoy(), -1095)}" max="${M.hoy()}" value="${esc(a.sinDesde)}"></label><p>Desde ese día, los que no tengan nada apuntado cuentan como días sin síntomas. Si lo dejas vacío, se cuenta desde tu primer apunte.</p>
       <h4>Cuenta como cambio brusco</h4><div class="dos">${[['hum', 'Humedad (puntos)'], ['temp', 'Temperatura (°C)'], ['pres', 'Presión (hPa)'], ['polen', 'Polen (granos/m³)'], ['polvo', 'Polvo (µg/m³)']].map(([k, t]) => `<label class="campo"><span>${t}</span><input data-umbral="${k}" type="text" inputmode="decimal" maxlength="5" value="${String(a.umbral[k]).replace('.', ',')}"></label>`).join('')}</div>
       ${Tiempo.lugares().length && Tiempo.fichas().some((o) => !Tiempo.bien(o.lugar)) ? ir('tiempo-anteriores', 'clock', 'Completar los apuntes anteriores') : ''}
       ${Tiempo.estado.error ? `<p><em class="alerta">${esc(Tiempo.estado.error)}</em></p>` : ''}<p>Datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Polen y polvo: CAMS, Copernicus.</p>`}</section>
@@ -37,6 +38,7 @@ function pintarAjustes() {
   $('#a-margen').addEventListener('change', (e) => { a.margen = Number(e.target.value); App.guardarAjustes(); Sync.programar(); });
   $('#a-plan').addEventListener('change', (e) => { a.avisarPlan = e.target.checked; App.guardarAjustes(); Sync.programar(); });
   $('#a-tiempo').addEventListener('change', (e) => { a.tiempo = e.target.checked; App.guardarAjustes(); const y = scrollY; pintarAjustes(); scrollTo(0, y); Tiempo.completar(); });
+  if ($('#a-desde')) $('#a-desde').addEventListener('change', (e) => { const v = e.target.value; if (v && (!M.esFecha(v) || v > M.hoy())) { e.target.value = a.sinDesde; return aviso('Pon una fecha de hoy o anterior.'); } a.sinDesde = v; App.guardarAjustes(); });
   $$('[data-umbral]').forEach((i) => i.addEventListener('change', () => { const n = num(i.value); if (n > 0 && n <= 1000) { a.umbral[i.dataset.umbral] = n; App.guardarAjustes(); } else { i.value = String(a.umbral[i.dataset.umbral]).replace('.', ','); aviso('Pon un número mayor que cero.'); } }));
   pintarHuella(); pintarNube(); pintarEspacio();
 }
@@ -169,4 +171,4 @@ async function accionSintoma(a, i) {
   pintarSintomas();
 }
 
-(self.SALUT_V = self.SALUT_V || {}).ajustes = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).ajustes = 'v3';

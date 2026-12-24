@@ -1,7 +1,7 @@
 // La meua salut · funcionamiento sin conexión
 'use strict';
 const APP = 'salut';
-const VERSION = 'v2'; // subir en cada entrega
+const VERSION = 'v3'; // subir en cada entrega
 const CACHE = `${APP}-${VERSION}`;
 const PROPIAS = new RegExp(`^${APP}-v\\d+$`);
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'manrope.woff2', 'iconos.js', 'cripto.js', 'db.js', 'modelo.js', 'archivos.js',

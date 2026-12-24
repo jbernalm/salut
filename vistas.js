@@ -195,4 +195,4 @@ function pintarVer() {
   Archivos.pintar(sec);
 }
 
-(self.SALUT_V = self.SALUT_V || {}).vistas = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).vistas = 'v3';

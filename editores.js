@@ -302,4 +302,4 @@ $('#p-editor').addEventListener('click', (e) => {
   } else if ((b = q('[data-quitar]'))) { o.archivos.splice(Number(b.dataset.quitar), 1); repintarEditor(); }
 });
 
-(self.SALUT_V = self.SALUT_V || {}).editores = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).editores = 'v3';

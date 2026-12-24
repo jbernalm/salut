@@ -124,23 +124,28 @@ const Tiempo = (() => {
   window.addEventListener('online', () => setTimeout(completar, 2000));
 
   // ----- histórico del lugar habitual, para comparar con los días sin síntomas (solo en el móvil, cifrado) -----
+  // Desde qué día se da por hecho que un día sin apuntes es un día sin síntomas: el que diga el usuario o su primer apunte
+  const desdeSin = () => App.ajustes.sinDesde || fichas().map(ini).sort()[0] || '';
   let clima = null, cargando = false;
   async function cargarClima() {
     const l = lugares()[0], fs = fichas();
     if (!activo() || !l || !fs.length || cargando) return false;
-    const H = M.hoy(), tope = M.suma(H, -1), prim = fs.map(ini).sort()[0], a = [M.suma(prim, -DIAS_ANTES), M.suma(H, -1095)].sort()[1];
+    const H = M.hoy(), tope = M.suma(H, -1), prim = desdeSin(), a = [M.suma(prim, -DIAS_ANTES), M.suma(H, -1095)].sort()[1];
+    const habia = !!clima; // si se acaba de leer del móvil, hay que volver a pintar
     if (!clima) { try { clima = await Cripto.descifrar(DB.clave(), localStorage.getItem(CL), CL); } catch (e) { clima = null; } }
     if (clima && (!Array.isArray(clima.dias) || !mismo(clima.l, l))) clima = null;
-    if (clima && clima.a <= a && clima.b >= tope) return false;
-    if (!navigator.onLine || a > tope) return false;
-    cargando = true;
+    if (clima && clima.a <= a && clima.b >= tope) return !habia;
+    const leido = !habia && !!clima;
+    if (a > tope) return leido;
+    if (!navigator.onLine) { estado.error = 'Sin conexión.'; return leido; }
+    cargando = true; estado.error = '';
     try {
       // Si ya hay historial, solo se piden los días que faltan (y se repasan los últimos, que eran provisionales)
       const sigue = clima && clima.a <= a, desde = sigue ? M.suma(clima.b, -3) : a, nuevos = await traer(l, desde, tope);
       clima = { l: { lat: l.lat, lon: l.lon }, a: sigue ? clima.a : a, b: tope, dias: (sigue ? clima.dias.filter((d) => d.f < desde) : []).concat(nuevos) };
       localStorage.setItem(CL, await Cripto.cifrar(DB.clave(), clima, CL));
       return true;
-    } catch (e) { estado.error = e.message; return false; } finally { cargando = false; }
+    } catch (e) { estado.error = e.message; return leido; } finally { cargando = false; }
   }
   // Porcentaje de comienzos de síntomas y de días sin síntomas en que se dio cada factor
   function analisis(a, b) {
@@ -155,11 +160,20 @@ const Tiempo = (() => {
     const resto = [];
     if (clima && mismo(clima.l, lugares()[0])) {
       const m = mapa(clima.dias);
-      for (const f of m.keys()) if (f >= a && f <= fin && !conSint.has(f)) { const c = cambios(m, f); if (c) resto.push(c); }
+      for (const f of m.keys()) if (f >= a && f <= fin && f >= desdeSin() && !conSint.has(f)) { const c = cambios(m, f); if (c) resto.push(c); }
     }
     const pct = (l, k) => (l.length ? Math.round((l.filter((c) => c.some((x) => x.k === k)).length / l.length) * 100) : null);
     const inf = [...casos.inf.values()], sup = [...casos.sup.values()];
     return { inf: inf.length, sup: sup.length, resto: resto.length, pocos: Math.max(inf.length, sup.length) < POCOS || resto.length < 30, filas: Object.entries(FACTORES).map(([k, n]) => ({ k, n, inf: pct(inf, k), sup: pct(sup, k), resto: pct(resto, k) })) };
+  }
+
+  // Por qué no hay todavía días sin síntomas con los que comparar
+  function sinDias() {
+    if (!lugares().length) return 'Guarda tu lugar habitual en Ajustes para comparar con los días sin síntomas.';
+    if (cargando) return 'Descargando el tiempo de los días sin síntomas…';
+    const abierta = DB.todos('epoca').filter((e) => !e.hasta).sort((x, y) => (x.desde < y.desde ? -1 : 1))[0], ayer = M.suma(M.hoy(), -1);
+    if ((!clima || !mismo(clima.l, lugares()[0]) || clima.b < ayer) && desdeSin() <= ayer && estado.error) return `No se ha podido descargar el tiempo de los días sin síntomas: ${estado.error} Se volverá a intentar al entrar en Informes.`;
+    return `Aún no hay días sin síntomas para comparar. Se suman solos, al día siguiente.${abierta ? ` Tu época del ${M.corta(abierta.desde)} sigue abierta: cuando se te pase, pulsa «Terminó» en el calendario.` : ' En Ajustes puedes indicar desde qué día apuntas todos tus síntomas.'}`;
   }
 
   // ----- pintar -----
@@ -174,7 +188,7 @@ const Tiempo = (() => {
       <p>${c.length ? c.map((x) => `<span class="cambio">${esc(x.txt)}</span>`).join('') : 'Sin cambios destacados.'}${o.tiempo.prov ? ' <small>Datos provisionales.</small>' : ''}</p></div>`;
   }
 
-  return { lugares, guardarLugares, mismo, bien, ubicar, buscar, traer, cambios, deFicha, pendientes, completar, cargarClima, analisis, tabla, activo, ini, fichas, estado, FACTORES };
+  return { sinDias, POCOS, lugares, guardarLugares, mismo, bien, ubicar, buscar, traer, cambios, deFicha, pendientes, completar, cargarClima, analisis, tabla, activo, ini, fichas, estado, FACTORES };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).tiempo = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).tiempo = 'v3';

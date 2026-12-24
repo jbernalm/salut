@@ -101,4 +101,4 @@ const Huella = (() => {
   return { disponible, registrar, abrir };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).cripto = 'v2';
+(self.SALUT_V = self.SALUT_V || {}).cripto = 'v3';

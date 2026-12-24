@@ -6,8 +6,8 @@ const clonar = (o) => JSON.parse(JSON.stringify(o));
 const AJ = 'salut-ajustes', TEMA = 'salut-tema', BORR = 'salut-borrador';
 let colaAjustes = Promise.resolve();
 const App = {
-  VERSION: 'v2', listo: false, tema: 'auto',
-  ajustes: { url: '', clave: '', auto: true, ultimaSync: 0, criptoUrl: '', eventosEnviados: '', margen: 5, fuera: [], avisarPlan: true, tiempo: true, umbral: { hum: 20, temp: 6, pres: 8, polen: 20, polvo: 50 } },
+  VERSION: 'v3', listo: false, tema: 'auto',
+  ajustes: { url: '', clave: '', auto: true, ultimaSync: 0, criptoUrl: '', eventosEnviados: '', margen: 5, fuera: [], avisarPlan: true, tiempo: true, sinDesde: '', umbral: { hum: 20, temp: 6, pres: 8, polen: 20, polvo: 50 } },
   guardarAjustes() {
     const d = clonar(this.ajustes);
     colaAjustes = colaAjustes.then(async () => { if (DB.clave()) localStorage.setItem(AJ, await Cripto.cifrar(DB.clave(), d, AJ)); }).catch((e) => aviso('No se pudieron guardar los ajustes: ' + e.message, 6000));
@@ -24,6 +24,7 @@ async function cargarAjustes() {
   if (Number.isInteger(a.margen) && a.margen >= 0 && a.margen <= 60) d.margen = a.margen;
   if (Array.isArray(a.fuera)) d.fuera = a.fuera.filter((k) => Object.keys(SECCIONES).includes(k));
   ['avisarPlan', 'tiempo'].forEach((k) => { if (typeof a[k] === 'boolean') d[k] = a[k]; });
+  if (M.esFecha(a.sinDesde) && a.sinDesde <= M.hoy()) d.sinDesde = a.sinDesde;
   Object.keys(d.umbral).forEach((k) => { const n = a.umbral && a.umbral[k]; if (Number.isFinite(n) && n > 0 && n <= 1000) d.umbral[k] = n; });
 }
 
