@@ -162,4 +162,4 @@ const DB = (() => {
     usarClave: (k) => { dek = k; }, clave: () => dek, get dañados() { return dañados; } };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).db = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).db = 'v2';

@@ -82,4 +82,4 @@ const Archivos = (() => {
   return { anadir, recuperar, url, pintar, bajar, blobDe, compartir, tam };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).archivos = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).archivos = 'v2';

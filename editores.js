@@ -2,13 +2,13 @@
 'use strict';
 
 const NUEVO = {
-  med: () => ({ nombre: '', grupo: '', tipo: 'continua', unidad: 'inhalacion', porToma: 1, tomas: 1, pauta: '', desde: M.hoy(), hasta: '', envase: '', cal: false, notas: '', hist: [] }),
+  med: () => ({ nombre: '', grupo: '', tipo: 'continua', unidad: 'inhalacion', porToma: 1, tomas: 1, pauta: '', desde: M.hoy(), hasta: '', envase: '', cal: false, plan: '', notas: '', hist: [] }),
   cita: (x) => ({ clase: x.clase || 'familia', fecha: E.dia, hora: '', lugar: '', quien: '', motivo: '', notas: '', cal: false, porAsma: true, cortico: false, ingreso: false, alta: '' }),
   recogida: (x) => ({ fecha: x.fecha || E.dia, hecha: (x.fecha || E.dia) <= M.hoy(), items: x.medId ? [{ medId: x.medId, envases: 1 }] : [], cal: false, notas: '' }),
   uso: (x) => ({ medId: x.medId || (M.meds('puntual')[0] || {}).id || '', fecha: E.dia, hora: M.ahora(), cant: (M.med(x.medId) || M.meds('puntual')[0] || {}).porToma || 1, motivo: '' }),
   olvido: (x) => ({ medId: x.medId || (M.meds('continua')[0] || {}).id || '', fecha: E.dia > M.hoy() ? M.hoy() : E.dia, tomas: 1, notas: '' }),
-  epoca: () => ({ sintomas: [], desde: E.dia > M.hoy() ? M.hoy() : E.dia, hasta: '', intensidad: 1, momento: [], otro: '', noches: '', limita: [], frec: 'mas', impacto: [], temp: '', mocos: '', notas: '' }),
-  crisis: () => ({ fecha: E.dia > M.hoy() ? M.hoy() : E.dia, hora: M.ahora(), intensidad: 2, duracion: '', causa: '', cortico: false, notas: '' }),
+  epoca: () => ({ sintomas: [], desde: E.dia > M.hoy() ? M.hoy() : E.dia, hasta: '', intensidad: 1, momento: [], otro: '', noches: '', limita: [], frec: 'mas', impacto: [], temp: '', mocos: '', notas: '', lugar: null }),
+  crisis: () => ({ fecha: E.dia > M.hoy() ? M.hoy() : E.dia, hora: M.ahora(), intensidad: 2, duracion: '', causa: '', cortico: false, notas: '', lugar: null }),
   doc: (x) => ({ tipo: x.tipo || 'analitica', titulo: '', fecha: x.fecha || (E.dia > M.hoy() ? M.hoy() : E.dia), archivos: [], citaId: x.citaId || '', notas: '' })
 };
 const TITULO = { med: ['Nuevo medicamento', 'Medicamento'], cita: ['Nueva visita', 'Visita'], recogida: ['Nueva recogida', 'Recogida'], uso: ['Nuevo uso', 'Uso puntual'], olvido: ['Toma olvidada', 'Toma olvidada'], epoca: ['Nuevos síntomas', 'Síntomas'], crisis: ['Nueva crisis', 'Crisis asmática'], doc: ['Nuevo documento', 'Documento'] };
@@ -25,7 +25,16 @@ const F = {
   dos: (...x) => `<div class="dos">${x.join('')}</div>`
 };
 const nota = () => (Sync.configurado() ? '' : ' Se creará cuando configures la hoja en Ajustes.');
-const listaAvisos = (l) => l.map(textoAviso).join(' y ');
+const AVISO_CAL = 'aviso a las 7:00 del día anterior';
+const fechaIni = (o) => (o.col === 'epoca' ? o.desde : o.fecha);
+// Lugar del que se registra el tiempo
+function bloqueTiempo(o) {
+  if (!Tiempo.activo()) return '';
+  const l = Tiempo.lugares(), otro = Tiempo.bien(o.lugar) && !l.some((x) => Tiempo.mismo(x, o.lugar)), hoy = fechaIni(o) === M.hoy();
+  const op = (v, t, s) => `<option value="${v}"${s ? ' selected' : ''}>${esc(t)}</option>`;
+  return `<fieldset class="via" style="--c:${M.color(4)}"><legend>El tiempo</legend><label class="campo"><span>Dónde estabas al empezar</span><select id="ed-lugar">${op('', E.gps === 'buscando' ? 'Buscando tu ubicación…' : 'No registrar el tiempo', !Tiempo.bien(o.lugar))}${otro ? op('actual', o.lugar.n, true) : ''}${l.map((x, i) => op('l' + i, x.n, !otro && Tiempo.mismo(x, o.lugar))).join('')}${hoy ? op('gps', 'Usar mi ubicación de ahora') : ''}${op('buscar', 'Buscar un municipio…')}</select></label>
+    ${E.gps && E.gps !== 'buscando' ? `<p class="nota">${esc(E.gps)}</p>` : ''}${o.tiempo && !E.nuevo ? Tiempo.tabla(o) : '<p class="nota">Se guardará el tiempo de ese día y de los 3 anteriores.</p>'}</fieldset>`;
+}
 
 const conColor = (o) => o.sintomas.includes('mocos') || o.sintomas.includes('tosprod');
 const FORM = {
@@ -38,20 +47,21 @@ const FORM = {
       + F.campo('pauta', c ? 'Cuándo o cómo (opcional)' : 'Para qué (opcional)', 'text', `placeholder="${c ? 'Mañana y noche' : 'Si hay pitos o tos'}"`)
       + (c ? F.dos(F.campo('desde', 'Desde', 'date'), F.campo('hasta', 'Hasta (opcional)', 'date')) : '')
       + F.num('envase', `${M.mayus(u)} por envase${c ? ' (para calcular la recogida)' : ' (opcional)'}`)
-      + (c ? F.sino('cal', 'Evento en Google Calendar', `«Recoger medicación», ${listaAvisos(App.ajustes.avisosRecogida)}.${nota()}`, 'bell') : '')
+      + (c ? F.sino('cal', 'Evento en Google Calendar', `«🚑 Recogida de medicación», ${AVISO_CAL}.${nota()}`, 'bell') : '')
+      + F.campo('plan', 'Fin del plan de medicación (último día para recogerlo en la farmacia)', 'date') + (o.plan ? `<p class="nota">${M.suma(o.plan, -14) > M.hoy() ? `Te avisará 14 días antes, el ${M.corta(M.suma(o.plan, -14))}, para renovar la receta.` : 'Quedan 14 días o menos: pide ya la renovación.'}</p>` : '')
       + F.area('notas', 'Notas') + (E.nuevo ? '' : F.sino('archivado', 'Ya no la tomo', 'Se conserva todo su historial'));
   },
   cita(o) {
     const u = o.clase === 'urgencias';
     return F.chips('clase', 'Visita', Object.entries(M.CITAS).map(([k, t]) => [k, t.nombre])) + F.dos(F.campo('fecha', 'Fecha', 'date'), F.campo('hora', 'Hora', 'time')) + F.campo('lugar', u ? 'Hospital o centro' : 'Lugar') + F.campo('quien', 'Profesional (opcional)') + F.campo('motivo', 'Motivo')
       + (u ? F.sino('porAsma', 'Por el asma') + F.sino('cortico', 'Me dieron corticoides sistémicos', 'Orales o inyectados') + F.sino('ingreso', 'Me ingresaron') + (o.ingreso ? F.campo('alta', 'Fecha del alta', 'date') : '') : '')
-      + F.area('notas', 'Resultado e indicaciones') + (u ? '' : F.sino('cal', 'Evento en Google Calendar', `«Cita médica», ${listaAvisos(App.ajustes.avisosCita)}.${nota()}`, 'bell'));
+      + F.area('notas', 'Resultado e indicaciones') + (u ? '' : F.sino('cal', 'Evento en Google Calendar', `«🚑 Cita médica · ${M.CITAS[o.clase].nombre}», ${AVISO_CAL}.${nota()}`, 'bell'));
   },
   recogida(o) {
     const l = M.meds().filter((m) => M.enUso(m) || o.items.some((i) => i.medId === m.id));
     return F.campo('fecha', 'Fecha', 'date') + F.chips('hecha', 'Estado', [[true, 'Ya recogida'], [false, 'Por recoger']])
       + `<div class="campo"><span>Medicamentos y envases</span>${l.length ? l.map((m) => { const i = o.items.find((x) => x.medId === m.id); return `<div class="paso"><span>${esc(m.nombre)}</span><button type="button" class="redondo" data-env="${esc(m.id)}" data-d="-1" aria-label="Quitar un envase"${i ? '' : ' disabled'}>−</button><b>${i ? i.envases : 0}</b><button type="button" class="redondo" data-env="${esc(m.id)}" data-d="1" aria-label="Añadir un envase">+</button></div>`; }).join('') : '<p class="vacio">Primero añade el medicamento en Medicación.</p>'}</div>`
-      + (o.hecha ? '' : F.sino('cal', 'Evento en Google Calendar', `«Recoger medicación», ${listaAvisos(App.ajustes.avisosRecogida)}.${nota()}`, 'bell')) + F.area('notas', 'Notas');
+      + (o.hecha ? '' : F.sino('cal', 'Evento en Google Calendar', `«🚑 Recogida de medicación», ${AVISO_CAL}.${nota()}`, 'bell')) + F.area('notas', 'Notas');
   },
   uso(o) {
     const l = M.meds('puntual').filter((m) => M.enUso(m) || m.id === o.medId), m = M.med(o.medId);
@@ -71,9 +81,9 @@ const FORM = {
       + F.dos(F.campo('desde', 'Desde', 'date'), F.campo('hasta', 'Hasta (vacío: sigue)', 'date')) + F.chips('intensidad', 'Intensidad', Object.entries(M.INTENSIDAD)) + F.multi('momento', 'Cuándo aparecen', Object.entries(M.MOMENTOS))
       + (inf ? `<fieldset class="via" style="--c:${M.color(1)}"><legend>Asma</legend>${o.sintomas.includes('despertares') ? F.num('noches', 'Noches en que te despertó (opcional)') : ''}${F.multi('limita', 'Me ha limitado', Object.entries(M.LIMITA))}</fieldset>` : '')
       + (sup ? `<fieldset class="via" style="--c:${M.color(0)}"><legend>Rinitis</legend>${F.chips('frec', 'Con qué frecuencia', Object.entries(M.FRECUENCIA))}${F.multi('impacto', 'Afecta a', Object.entries(M.IMPACTO))}</fieldset>` : '')
-      + (o.sintomas.includes('fiebre') ? F.num('temp', 'Temperatura máxima (°C)') : '') + (conColor(o) ? F.chips('mocos', 'Color de los mocos o las flemas', Object.entries(M.MOCOS)) : '') + F.area('notas', 'Notas');
+      + (o.sintomas.includes('fiebre') ? F.num('temp', 'Temperatura máxima (°C)') : '') + (conColor(o) ? F.chips('mocos', 'Color de los mocos o las flemas', Object.entries(M.MOCOS)) : '') + bloqueTiempo(o) + F.area('notas', 'Notas');
   },
-  crisis: () => F.dos(F.campo('fecha', 'Fecha', 'date'), F.campo('hora', 'Hora', 'time')) + F.chips('intensidad', 'Intensidad', Object.entries(M.INTENSIDAD)) + F.num('duracion', 'Duración en minutos (opcional)') + F.campo('causa', 'Posible desencadenante', 'text', 'placeholder="Ejercicio, polvo, resfriado…"') + F.sino('cortico', 'Necesité corticoides sistémicos', 'Orales o inyectados. Si los apuntas también en Medicación, no se cuentan dos veces') + F.area('notas', 'Notas'),
+  crisis: (o) => F.dos(F.campo('fecha', 'Fecha', 'date'), F.campo('hora', 'Hora', 'time')) + F.chips('intensidad', 'Intensidad', Object.entries(M.INTENSIDAD)) + F.num('duracion', 'Duración en minutos (opcional)') + F.campo('causa', 'Posible desencadenante', 'text', 'placeholder="Ejercicio, polvo, resfriado…"') + F.sino('cortico', 'Necesité corticoides sistémicos', 'Orales o inyectados. Si los apuntas también en Medicación, no se cuentan dos veces') + bloqueTiempo(o) + F.area('notas', 'Notas'),
   doc(o) {
     const cs = DB.todos('cita').filter((c) => c.fecha <= M.suma(M.hoy(), 1) || c.id === o.citaId).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 60);
     return F.chips('tipo', 'Tipo', Object.entries(M.DOCS).map(([k, t]) => [k, t.nombre])) + F.campo('titulo', 'Título', 'text', 'placeholder="Analítica de alérgenos"') + F.campo('fecha', 'Fecha', 'date')
@@ -83,13 +93,61 @@ const FORM = {
   }
 };
 // Campos que cambian el formulario al tocarlos
-const REPINTA = { med: ['tipo', 'unidad', 'grupo'], cita: ['clase', 'ingreso'], recogida: ['hecha'], uso: ['medId'], epoca: [] };
+const REPINTA = { med: ['tipo', 'unidad', 'grupo', 'plan'], cita: ['clase', 'ingreso'], recogida: ['hecha'], uso: ['medId'], epoca: [] };
 
 function editar(o, nuevo) {
+  E.gps = '';
   E.edit = clonar(o); E.nuevo = nuevo; E.original = JSON.stringify(E.edit); E.subidos = [];
   irA('editor');
 }
-const nuevaFicha = (col, x = {}) => editar(Object.assign({ id: DB.uid(), col }, NUEVO[col](x)), true);
+function nuevaFicha(col, x = {}) {
+  const o = Object.assign({ id: DB.uid(), col }, NUEVO[col](x)), clima = Tiempo.activo() && (col === 'epoca' || col === 'crisis'), hoy = clima && fechaIni(o) === M.hoy();
+  if (clima && !hoy) o.lugar = Tiempo.lugares()[0] || null;
+  editar(o, true);
+  if (hoy) usarGps();
+}
+// Pone un lugar en la ficha que se edita. Si es automático, no cuenta como cambio del usuario
+function ponerLugar(l, solo) {
+  const limpio = solo && JSON.stringify(E.edit) === E.original;
+  E.edit.lugar = l ? { n: l.n, lat: l.lat, lon: l.lon, ...(l.gps ? { gps: true } : {}) } : null;
+  if (limpio) E.original = JSON.stringify(E.edit);
+  repintarEditor();
+}
+async function usarGps() {
+  const id = E.edit.id;
+  E.gps = 'buscando'; repintarEditor();
+  let l = null, error = '';
+  try { l = await Tiempo.ubicar(); } catch (e) { error = e.message; l = Tiempo.lugares()[0] || null; if (l) error += ` Uso «${l.n}».`; }
+  if (E.edit && E.edit.id === id) {
+    if (E.gps !== 'buscando') return; // el usuario ya eligió otro lugar
+    E.gps = error; ponerLugar(l, true);
+  } else { // se guardó antes de tener la ubicación
+    const o = DB.get(id);
+    if (o && l && !o.lugar) { await DB.guardar(Object.assign(clonar(o), { lugar: l })); Tiempo.completar(); }
+  }
+}
+async function elegirLugar(v) {
+  if (v === 'gps') return usarGps();
+  if (v === 'actual') return;
+  let l = v[0] === 'l' ? Tiempo.lugares()[Number(v.slice(1))] : null;
+  if (v === 'buscar') { l = await buscarLugar(); if (!l) return repintarEditor(); }
+  E.gps = ''; ponerLugar(l);
+}
+async function buscarLugar() {
+  const r = await modal(`<h3>Buscar un municipio</h3><label class="campo"><span>Nombre (si no sale, prueba en castellano)</span><input name="q" maxlength="60" autocomplete="off"></label><div class="modal-botones"><button class="btn" data-r="no">Cancelar</button><button class="btn primario" data-r="si">Buscar</button></div>`);
+  const q = r.v === 'si' ? r.datos.q.trim() : '';
+  if (q.length < 2) return null;
+  aviso('Buscando…', 20000);
+  let l;
+  try { l = await Tiempo.buscar(q); } catch (e) { aviso(e.message, 5000); return null; }
+  if (!l.length) { aviso(`No encuentro «${q}».`, 4000); return null; }
+  $('#aviso').classList.remove('ver');
+  const s = await modal(`<h3>¿Cuál es?</h3><div class="lista">${l.map((x, i) => `<button class="opcion" data-r="${i}">${ico('map-pin')}<span><b>${esc(x.n)}</b><small>${esc(x.sub)}</small></span></button>`).join('')}</div>`);
+  const x = s.v === null ? null : l[Number(s.v)];
+  if (!x) return null;
+  if (!Tiempo.lugares().some((y) => Tiempo.mismo(x, y))) await Tiempo.guardarLugares(Tiempo.lugares().concat({ n: x.n, lat: x.lat, lon: x.lon }));
+  return x;
+}
 function pintarEditor() {
   if (!E.edit) return;
   $('#p-editor').innerHTML = `<form class="form" autocomplete="off">${FORM[E.edit.col](E.edit)}</form>
@@ -104,6 +162,7 @@ function validar(o) {
     if (!o.nombre.trim()) return 'Escribe el nombre del medicamento.';
     if (!M.GRUPOS[o.grupo]) return 'Elige qué es: rescate, mantenimiento, antihistamínico…';
     if (!(o.porToma > 0)) return 'La cantidad tiene que ser mayor que cero.';
+    if (o.plan && !M.esFecha(o.plan)) return 'Revisa la fecha del plan.';
     if (o.envase !== '' && !(o.envase > 0)) return 'Las unidades por envase tienen que ser más que cero.';
     if (o.tipo === 'continua') {
       if (!(o.tomas > 0 && o.tomas <= 24)) return 'Pon entre 1 y 24 tomas al día.';
@@ -153,13 +212,15 @@ async function guardarEdicion() {
   if (o.col === 'epoca') { if (!o.sintomas.includes('fiebre')) o.temp = ''; if (!conColor(o)) o.mocos = ''; if (!o.sintomas.includes('otro')) o.otro = ''; if (!o.sintomas.includes('despertares')) o.noches = ''; if (!M.tiene(o, 'inf')) o.limita = []; if (!M.tiene(o, 'sup')) { o.frec = 'mas'; o.impacto = []; } }
   if (o.col === 'cita') { if (o.clase === 'urgencias') o.cal = false; else o.porAsma = o.cortico = o.ingreso = false; if (!o.ingreso) o.alta = ''; }
   if (o.col === 'recogida' && o.hecha) o.cal = false;
+  if (o.tiempo && (!Tiempo.bien(o.lugar) || o.tiempo.f !== fechaIni(o) || !Tiempo.mismo(o.tiempo.l, o.lugar))) delete o.tiempo;
   if (o.col === 'med' && prev && !(await cambioDePauta(o, prev))) return false;
   try { await DB.guardar(o); } catch (e) { aviso('No se pudo guardar en el móvil: ' + e.message, 7000); return false; }
   const antes = prev && prev.archivos ? prev.archivos.map((a) => a.id) : [];
   if (o.col === 'doc') await DB.soltarArchivos([...antes, ...E.subidos]);
   if (o.fecha || o.desde) { if (o.col !== 'med' && o.col !== 'doc') { E.dia = o.fecha || (E.dia >= o.desde && (!o.hasta || E.dia <= o.hasta) ? E.dia : o.desde); E.mes = null; } }
   E.edit = null; borrarBorrador();
-  aviso('Guardado', 1500);
+  if (o.col === 'med' && o.plan && (!prev || prev.plan !== o.plan) && M.suma(o.plan, -14) <= M.hoy()) aviso('El plan acaba en menos de 14 días: pide ya la renovación.', 6000); else aviso('Guardado', 1500);
+  if (o.col === 'epoca' || o.col === 'crisis') setTimeout(Tiempo.completar, 300);
   return true;
 }
 async function borrarFicha() {
@@ -207,6 +268,14 @@ $('#p-editor').addEventListener('input', (e) => {
   if (E.edit.col === 'recogida' && f === 'fecha' && E.nuevo && M.esFecha(t.value) && E.edit.hecha !== (t.value <= M.hoy())) { E.edit.hecha = t.value <= M.hoy(); repintarEditor(); }
 });
 function repintarEditor() { const y = window.scrollY; pintarEditor(); window.scrollTo(0, y); }
+$('#p-editor').addEventListener('change', (e) => {
+  const o = E.edit;
+  if (!o) return;
+  if (e.target.id === 'ed-lugar') return void elegirLugar(e.target.value);
+  // En días pasados no sirve la ubicación de ahora: se propone el lugar habitual
+  if (['desde', 'fecha'].includes(e.target.dataset.f) && (o.col === 'epoca' || o.col === 'crisis') && Tiempo.activo() && fechaIni(o) !== M.hoy() && ((o.lugar && o.lugar.gps && E.nuevo) || E.gps === 'buscando')) { E.gps = ''; ponerLugar(Tiempo.lugares()[0] || null); }
+  else if (e.target.dataset.f === 'desde' || e.target.dataset.f === 'fecha') { if (o.col === 'epoca' || o.col === 'crisis') repintarEditor(); }
+});
 $('#p-editor').addEventListener('submit', (e) => e.preventDefault());
 $('#p-editor').addEventListener('click', (e) => {
   const o = E.edit, q = (s) => e.target.closest(s);
@@ -233,4 +302,4 @@ $('#p-editor').addEventListener('click', (e) => {
   } else if ((b = q('[data-quitar]'))) { o.archivos.splice(Number(b.dataset.quitar), 1); repintarEditor(); }
 });
 
-(self.SALUT_V = self.SALUT_V || {}).editores = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).editores = 'v2';

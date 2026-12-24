@@ -4,7 +4,7 @@
 
 const Sync = (() => {
   const LOTE = 40, K_FRASE = 'salut-cripto-frase';
-  let enCurso = false, repetir = false, oyente = null, temporizador = null;
+  let version = 0, enCurso = false, repetir = false, oyente = null, temporizador = null;
   const estado = { error: null, errorCal: null };
   const aj = () => App.ajustes;
   const configurado = () => !!(aj().url && aj().clave);
@@ -20,6 +20,7 @@ const Sync = (() => {
       catch (e) { throw new Error(navigator.onLine ? 'No se pudo conectar con el script. Revisa la URL y que el acceso sea «Cualquier usuario».' : 'Sin conexión'); }
       try { j = await r.json(); } catch (e) { throw new Error('El script no ha respondido bien. Revisa que la URL termine en /exec.'); }
     } finally { clearTimeout(t); }
+    if (con === aj()) version = Number(j.script) || 1;
     if (!j.ok) throw new Error(j.error || 'Error del script');
     return j;
   }
@@ -45,6 +46,8 @@ const Sync = (() => {
   async function enviarEventos() {
     const lista = M.eventos(), firma = JSON.stringify(lista);
     if (firma === (aj().eventosEnviados || '[]')) return;
+    if (!version) await llamar({ accion: 'leerCripto' }, 40000);
+    if (version < 2) throw new Error('cambia el Codigo.gs de la hoja por el de la v2 y publica una versión nueva de la implementación.');
     await llamar({ accion: 'eventos', lista }, 90000);
     aj().eventosEnviados = firma;
     await App.guardarAjustes();
@@ -121,4 +124,4 @@ const Sync = (() => {
     alCambiar: (fn) => { oyente = fn; }, get enCurso() { return enCurso; }, estado };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).sync = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).sync = 'v2';

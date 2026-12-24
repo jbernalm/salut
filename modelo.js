@@ -25,6 +25,8 @@ const M = (() => {
   const CITAS = {
     familia: { nombre: 'Médico de familia', icono: 'stethoscope', k: 9 },
     alergologo: { nombre: 'Alergólogo', icono: 'flower', k: 2 },
+    dermatologo: { nombre: 'Dermatólogo', icono: 'bandaids', k: 8 },
+    dentista: { nombre: 'Dentista', icono: 'tooth', k: 12 },
     urgencias: { nombre: 'Urgencias', icono: 'ambulance', k: 1 }
   };
   const DOCS = {
@@ -35,6 +37,7 @@ const M = (() => {
     informe: { nombre: 'Informe', plural: 'Informes', icono: 'file-text', k: 2 },
     otro: { nombre: 'Otro', plural: 'Otros', icono: 'file', k: 11 }
   };
+  const RENOVAR = { nombre: 'Renovar recetas', icono: 'prescription', k: 5 };
   const RECOGIDA = { nombre: 'Recogida', icono: 'package', k: 6 };
   const CRISIS = { nombre: 'Crisis asmática', icono: 'lightning', k: 3 };
   const INTENSIDAD = { 1: 'Leve', 2: 'Moderada', 3: 'Fuerte' };
@@ -123,6 +126,13 @@ const M = (() => {
   }
   const previstas = () => meds('continua').map((m) => ({ m, p: proxima(m) })).filter((x) => x.p && x.p.calculada);
 
+  // ----- plan de medicación: último día para recoger en la farmacia. Se agrupan los que acaban el mismo día -----
+  function renovaciones() {
+    const g = new Map();
+    meds().filter((m) => esFecha(m.plan) && enUso(m)).forEach((m) => { if (!g.has(m.plan)) g.set(m.plan, []); g.get(m.plan).push(m); });
+    return [...g].map(([plan, l]) => ({ plan, aviso: suma(plan, -14), meds: l })).sort((a, b) => (a.plan < b.plan ? -1 : 1));
+  }
+
   // ----- síntomas -----
   const finEpoca = (e) => e.hasta || (e.desde > hoy() ? e.desde : hoy());
   const epocasDe = (f) => DB.todos('epoca').filter((e) => e.desde <= f && f <= finEpoca(e)).sort((a, b) => (a.desde < b.desde ? -1 : 1));
@@ -130,18 +140,22 @@ const M = (() => {
   // Todo lo de un día
   function delDia(f) {
     const es = (c) => DB.todos(c).filter((o) => o.fecha === f).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
-    return { citas: es('cita'), recogidas: es('recogida'), previstas: previstas().filter((x) => x.p.fecha === f), crisis: es('crisis'), usos: es('uso'), olvidos: es('olvido'), docs: es('doc'), epocas: epocasDe(f) };
+    return { citas: es('cita'), recogidas: es('recogida'), previstas: previstas().filter((x) => x.p.fecha === f), renovar: renovaciones().filter((r) => r.aviso === f), crisis: es('crisis'), usos: es('uso'), olvidos: es('olvido'), docs: es('doc'), epocas: epocasDe(f) };
   }
 
   // ----- eventos de Google Calendar: la lista completa que debería haber desde ahora -----
   function eventos() {
-    const l = [], ya = Date.now(), a = App.ajustes;
+    const l = [], ya = Date.now();
     const t = (f, h) => { const d = deIso(f); const [x, y] = h.split(':').map(Number); d.setHours(x, y, 0, 0); return d.getTime(); };
-    DB.todos('cita').filter((c) => c.cal && c.clase !== 'urgencias' && c.hora).forEach((c) => l.push({ k: 'c-' + c.id, v: 'cita', t: t(c.fecha, c.hora), avisos: a.avisosCita }));
+    // Una notificación a las 7:00 del día anterior
+    const aviso = (f, h) => [Math.round((t(f, h) - t(suma(f, -1), '07:00')) / 60000)];
+    DB.todos('cita').filter((c) => c.cal && c.clase !== 'urgencias' && c.hora).forEach((c) => l.push({ k: 'c-' + c.id, v: 'cita', esp: c.clase, t: t(c.fecha, c.hora), avisos: aviso(c.fecha, c.hora) }));
     const dias = new Set();
     DB.todos('recogida').filter((r) => r.cal && !r.hecha).forEach((r) => dias.add(r.fecha));
     previstas().filter((x) => x.m.cal).forEach((x) => dias.add(x.p.fecha));
-    dias.forEach((f) => l.push({ k: 'r-' + f, v: 'recogida', t: t(f, '10:00'), avisos: a.avisosRecogida }));
+    dias.forEach((f) => l.push({ k: 'r-' + f, v: 'recogida', t: t(f, '10:00'), avisos: aviso(f, '10:00') }));
+    // Un único evento por fecha de fin de plan: 14 días antes, a las 9:00, con notificación a las 7:00
+    if (App.ajustes.avisarPlan) renovaciones().forEach((r) => l.push({ k: 'p-' + r.plan, v: 'renovar', t: t(r.aviso, '09:00'), avisos: [120] }));
     return l.filter((e) => e.t > ya).sort((x, y) => x.t - y.t).slice(0, 100);
   }
 
@@ -239,8 +253,8 @@ const M = (() => {
       urgencias: urg.length, sintomas: [...dias].map(([id, s]) => ({ id, n: s.size, via: sintoma(id).via || 'gen' })).sort((a, b) => b.n - a.n) };
   }
 
-  return { pad, iso, deIso, hoy, ahora, suma, dif, corta, larga, MESES, mayus, numTxt, pl, normal, esFecha, color, CITAS, DOCS, RECOGIDA, CRISIS, INTENSIDAD, MOCOS, UNIDADES, cant,
+  return { RENOVAR, renovaciones, pad, iso, deIso, hoy, ahora, suma, dif, corta, larga, MESES, mayus, numTxt, pl, normal, esFecha, color, CITAS, DOCS, RECOGIDA, CRISIS, INTENSIDAD, MOCOS, UNIDADES, cant,
     SINTOMAS, sintomas, sintoma, valido, med, meds, enUso, alDia, pauta, recogidas, seAcaba, proxima, previstas, finEpoca, epocasDe, delDia, eventos, anios, resumen, VIAS, MOMENTOS, LIMITA, FRECUENCIA, IMPACTO, GRUPOS, viasDe, tiene, rinitisDe, claseRinitis, periodo };
 })();
 
-(self.SALUT_V = self.SALUT_V || {}).modelo = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).modelo = 'v2';

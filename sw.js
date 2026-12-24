@@ -1,11 +1,11 @@
 // La meua salut · funcionamiento sin conexión
 'use strict';
 const APP = 'salut';
-const VERSION = 'v1'; // subir en cada entrega
+const VERSION = 'v2'; // subir en cada entrega
 const CACHE = `${APP}-${VERSION}`;
 const PROPIAS = new RegExp(`^${APP}-v\\d+$`);
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'manrope.woff2', 'iconos.js', 'cripto.js', 'db.js', 'modelo.js', 'archivos.js',
-  'sync.js', 'bloqueo.js', 'vistas.js', 'editores.js', 'informe.js', 'ajustes.js', 'app.js',
+  'sync.js', 'tiempo.js', 'bloqueo.js', 'vistas.js', 'editores.js', 'informe.js', 'ajustes.js', 'app.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -6,7 +6,7 @@
   <title>La meua salut</title>
   <meta name="theme-color" content="#ebdcc8">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.open-meteo.com https://archive-api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
@@ -41,7 +41,12 @@
       <p>Elige un año, los últimos 3, 6 o 12 meses o dos fechas concretas. En «Qué incluye el informe» marcas los apartados que quieres, en pantalla y en el PDF. Son <b>nocturnos</b> los síntomas «Durante la noche» o «24 horas» y los despertares por asma. En la parte de <b>asma</b> solo cuentan las urgencias y los ingresos marcados «Por el asma» y los usos de medicamentos de rescate. Dos usos de corticoides sistémicos con una semana o más de separación son <b>tandas</b> distintas.</p>
       <p>La <b>rinitis</b> se clasifica según la guía ARIA. Es <b>persistente</b> si dura más de 4 semanas seguidas y más de 4 días por semana; si no, <b>intermitente</b>. Es <b>moderada-grave</b> si marcas algo en «Afecta a»; si no, <b>leve</b>. Es un cálculo con tus datos, no un diagnóstico.</p>
       <h2>Google Calendar</h2>
-      <p>El evento se crea al enviar los datos a Drive, así que necesitas la hoja configurada y conexión. Solo dice «Cita médica» o «Recoger medicación». Si cambias o borras la cita, el evento también cambia. El de las recogidas se pone a las 10:00.</p>
+      <p>El evento se crea al enviar los datos a Drive, así que necesitas la hoja configurada y conexión. Los títulos son «🚑 Cita médica · especialista», «🚑 Recogida de medicación» y «🚑 Renovar recetas». La notificación llega a las 7:00 del día anterior. Si cambias o borras la cita, el evento también cambia. El de las recogidas se pone a las 10:00.</p>
+      <h2>Renovar recetas</h2>
+      <p>En cada medicamento puedes poner el <b>fin del plan de medicación</b>, el último día para recogerlo en la farmacia. 14 días antes, a las 7:00, llega un aviso; los que acaban el mismo día comparten aviso. Cuando los renueves, pulsa ✓ y pon la fecha nueva a todos a la vez.</p>
+      <h2>El tiempo</h2>
+      <p>Al apuntar síntomas o una crisis se guarda el tiempo de ese día y de los 3 anteriores: cielo, lluvia, temperatura, humedad, presión, viento, polen y polvo. Si es de hoy, usa tu ubicación; si es de otro día, tu lugar habitual, que puedes cambiar. Sin conexión, se completa después.</p>
+      <p>En Informes se compara con los días sin síntomas. El polen incluye olivo, gramíneas, abedul, aliso, artemisa y ambrosía; <b>no hay datos de ciprés ni de parietaria</b>.</p>
       <h2>Documentos</h2>
       <p>Admite fotos y PDF. Las fotos se ven dentro de la app. Los PDF se descargan para abrirlos con el visor del móvil: esa copia queda sin cifrar en Descargas, así que bórrala cuando no te haga falta.</p>
       <h2>Seguridad</h2>
@@ -75,6 +80,7 @@
   <script src="modelo.js"></script>
   <script src="archivos.js"></script>
   <script src="sync.js"></script>
+  <script src="tiempo.js"></script>
   <script src="bloqueo.js"></script>
   <script src="vistas.js"></script>
   <script src="editores.js"></script>

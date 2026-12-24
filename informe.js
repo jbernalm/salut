@@ -10,7 +10,7 @@ function columnasMes(R) {
 const detalleTandas = (l) => l.map((t) => (t.desde === t.hasta ? M.corta(t.desde) : `${M.corta(t.desde)} – ${M.corta(t.hasta)}`)).join(', ');
 const detalleIngresos = (l) => l.map((c) => `${M.corta(c.fecha)}${c.alta ? ` – ${M.corta(c.alta)}` : ''}`).join(', ');
 const listaDias = (o, nombres) => Object.keys(nombres).filter((k) => o[k]).map((k) => `${nombres[k]}: ${M.pl(o[k].size, 'día', 'días')}`);
-const SECCIONES = { asma: 'Asma', rinitis: 'Rinitis', otros: 'Otros síntomas', meses: 'Mes a mes', crisis: 'Crisis', epocas: 'Épocas de síntomas', visitas: 'Visitas', puntual: 'Medicación puntual', continua: 'Medicación continua', recogidas: 'Recogidas', documentos: 'Documentos' };
+const SECCIONES = { asma: 'Asma', rinitis: 'Rinitis', otros: 'Otros síntomas', tiempo: 'El tiempo', meses: 'Mes a mes', crisis: 'Crisis', epocas: 'Épocas de síntomas', visitas: 'Visitas', puntual: 'Medicación puntual', continua: 'Medicación continua', recogidas: 'Recogidas', documentos: 'Documentos' };
 const incluye = (k) => !App.ajustes.fuera.includes(k);
 const perActual = () => (E.anio === 'fechas' ? { a: E.desde, b: E.hasta } : E.anio);
 function elegirPeriodo(v) {
@@ -44,16 +44,25 @@ function pintarInformes() {
     ${!incluye('rinitis') ? '' : `${titulo('sup')}<div class="cifras">${cifra(N.dias, 'días con síntomas')}${cifra(N.epocas.length, N.epocas.length === 1 ? 'época' : 'épocas')}${cifra(N.sueno, 'días con el sueño afectado')}</div>
     ${N.epocas.length ? `<dl class="datos">${N.epocas.map((x) => dato(`${M.corta(x.desde)} – ${x.abierta ? 'sigue' : M.corta(x.hasta)} · ${M.pl(x.dias, 'día', 'días')}`, x.nombre)).join('')}${dato('Cuándo aparecen', listaDias(R.cuando.sup, M.MOMENTOS).join('\n'))}${dato('Afecta a', listaDias(R.impacto, M.IMPACTO).join('\n'))}</dl><p class="nota">Clasificación de la guía ARIA, calculada con lo que has apuntado.</p>` : ''}${reparto('sup')}`}
     ${incluye('otros') && R.sintomas.some((x) => x.via === 'gen') ? `<h2>Otros síntomas</h2>${reparto('gen')}${R.otros.length ? `<dl class="datos">${R.otros.map((x) => dato(`${M.corta(x.desde)} – ${x.hasta ? M.corta(x.hasta) : 'sigue'}`, x.texto)).join('')}</dl>` : ''}` : ''}${incluye('otros') && R.temp ? `<p class="nota">Temperatura más alta: ${M.numTxt(R.temp)} °C.</p>` : ''}
+    ${incluye('tiempo') && Tiempo.activo() ? seccionTiempo(R) : ''}
     ${!incluye('meses') ? '' : `<h2>Mes a mes</h2><div class="chips">${cols.map((c) => `<button class="chip${c.k === E.serie ? ' activo' : ''}" data-accion="serie" data-k="${esc(c.k)}">${esc(c.corto)}</button>`).join('')}</div>
     <div class="tarjeta grafica"><small>${esc(s.nombre)}</small><div class="barras${vals.length > 13 ? ' largas' : ''}">${vals.map((v, i) => { const m = R.meses[i]; return `<div class="col${`${m.y}-${M.pad(m.m + 1)}` === act ? ' act' : ''}"><em>${v || ''}</em><i style="height:${Math.round((v / max) * 100)}px"></i><span>${M.MESES[m.m][0].toUpperCase()}</span></div>`; }).join('')}</div></div>`}
     ${incluye('puntual') && R.usosMed.size ? `<h2>Medicación puntual</h2><div class="lista">${[...R.usosMed].map(([id, x]) => tarj({ icono: iconoMed(M.med(id)), k: 9, attr: `data-accion="ver-med" data-id="${esc(id)}"`, t1: nombreMed(id), t2: `${M.pl(x.veces, 'uso', 'usos')} en ${M.pl(x.dias.size, 'día', 'días')}`, t3: M.cant(x.cant, (M.med(id) || {}).unidad) })).join('')}</div>` : ''}
     ${incluye('continua') && R.continuas.length ? `<h2>Medicación continua</h2><div class="lista">${R.continuas.map((t) => tarj({ icono: iconoMed(t.m), k: 6, attr: `data-accion="ver-med" data-id="${esc(t.m.id)}"`, t1: t.m.nombre, t2: M.pauta({ tipo: 'continua', unidad: t.m.unidad, porToma: t.porToma, tomas: t.tomas, pauta: t.pauta }), t3: `Del ${M.corta(t.desde)} ${t.hasta ? `al ${M.corta(t.hasta)}` : '· la sigo tomando'}` })).join('')}</div>` : ''}
     ${incluye('crisis') && R.crisis.length ? `<h2>Crisis</h2><div class="lista">${R.crisis.map((c) => tarj({ icono: 'lightning', k: M.CRISIS.k, attr: abre(c), t1: `${M.corta(c.fecha)}${c.hora ? ` · ${c.hora}` : ''}`, t2: [M.INTENSIDAD[c.intensidad], c.duracion && `${c.duracion} min`, c.cortico && 'con corticoides'].filter(Boolean).join(' · '), t3: esc(c.causa || '') })).join('')}</div>` : ''}
-    ${incluye('visitas') && R.citas.length ? `<h2>Visitas <small>${nc('familia')} de familia · ${nc('alergologo')} de alergólogo · ${nc('urgencias')} de urgencias</small></h2><div class="lista">${R.citas.map((c) => tarjCita(c, true)).join('')}</div>` : ''}
+    ${incluye('visitas') && R.citas.length ? `<h2>Visitas <small>${Object.keys(M.CITAS).filter(nc).map((k) => `${M.CITAS[k].nombre}: ${nc(k)}`).join(' · ')}</small></h2><div class="lista">${R.citas.map((c) => tarjCita(c, true)).join('')}</div>` : ''}
     ${incluye('epocas') && R.epocas.length ? `<h2>Épocas de síntomas</h2><div class="lista">${R.epocas.map(tarjEpoca).join('')}</div>` : ''}
     ${incluye('recogidas') && R.envases.size ? `<h2>Recogidas</h2><div class="lista">${[...R.envases].map(([id, x]) => tarj({ icono: 'package', k: M.RECOGIDA.k, attr: `data-accion="ver-med" data-id="${esc(id)}"`, t1: nombreMed(id), t2: `${M.pl(x.n, 'envase', 'envases')} en ${M.pl(x.veces, 'recogida', 'recogidas')}` })).join('')}</div>` : ''}
     ${incluye('documentos') && R.docs.length ? `<h2>Documentos</h2><div class="lista">${R.docs.map((d) => tarjDoc(d)).join('')}</div>` : ''}`;
   Archivos.pintar($('#p-informes'));
+  if (incluye('tiempo')) Tiempo.cargarClima().then((si) => { if (si && pila[pila.length - 1] === 'informes' && !modalActual) { const y = scrollY; pintarInformes(); scrollTo(0, y); } });
+}
+const pct = (n) => (n === null ? '–' : `${n} %`);
+const notaTiempo = (T) => (!T.resto ? (Tiempo.lugares().length ? 'Faltan los datos de los días sin síntomas para comparar.' : 'Guarda tu lugar habitual en Ajustes para comparar con los días sin síntomas.') : T.pocos ? 'Todavía hay pocos comienzos de síntomas para sacar conclusiones: hacen falta 10 o más.' : 'Si el porcentaje de asma o rinitis es claramente mayor que el del resto de días, puede haber relación. Es un indicio, no una prueba: la estación del año también influye.');
+function seccionTiempo(R) {
+  const T = Tiempo.analisis(R.a, R.b), p = Tiempo.pendientes().length;
+  if (!T.inf && !T.sup) return `<h2>El tiempo</h2><p class="vacio">${p ? 'Buscando el tiempo de tus apuntes…' : 'Ningún comienzo de síntomas de este periodo tiene el tiempo registrado.'}</p>`;
+  return `<h2>El tiempo</h2><div class="tarjeta clima"><table><caption>Con qué frecuencia hubo cada cambio en los 3 días anteriores</caption><thead><tr><th></th><th scope="col">Asma<br><small>${T.inf}</small></th><th scope="col">Rinitis<br><small>${T.sup}</small></th><th scope="col">Sin síntomas<br><small>${T.resto} días</small></th></tr></thead><tbody>${T.filas.map((f) => `<tr><th scope="row">${f.n}</th><td>${pct(f.inf)}</td><td>${pct(f.sup)}</td><td>${pct(f.resto)}</td></tr>`).join('')}</tbody></table></div><p class="nota">${notaTiempo(T)}</p>`;
 }
 
 // ---------- PDF mínimo: A4, Helvetica, texto, líneas y rectángulos ----------
@@ -146,6 +155,15 @@ function informePdf(y, { nombre = '', notas = true } = {}) {
   if (incluye('asma') || incluye('rinitis')) p.parrafo('Los días cuentan la época entera, de la fecha de inicio a la de fin. La clasificación ARIA y las tandas (separadas por una semana o más) se calculan con lo apuntado por el paciente.');
   const otros = R.sintomas.filter((x) => x.via === 'gen');
   if (incluye('otros') && otros.length) { p.seccion('Otros síntomas'); p.tabla(dosCol, otros.map((x) => [`${M.sintoma(x.id).nombre} (días)`, x.n, x.id === 'fiebre' && R.temp ? `Máxima: ${M.numTxt(R.temp)} °C` : x.id === 'otro' ? R.otros.map((o) => `${c(o.desde)}: ${o.texto}`).join('\n') : ''])); }
+  if (incluye('tiempo') && Tiempo.activo()) {
+    const T = Tiempo.analisis(R.a, R.b), l = R.epocas.concat(R.crisis).filter((o) => Tiempo.deFicha(o)).sort((x, z) => (Tiempo.ini(x) < Tiempo.ini(z) ? -1 : 1));
+    if (T.inf || T.sup) {
+      p.seccion('El tiempo en los 3 días anteriores');
+      p.tabla([{ t: 'Cambio', w: 2.4 }, { t: `Asma (${T.inf} comienzos)`, w: 1.4, n: 1 }, { t: `Rinitis (${T.sup} comienzos)`, w: 1.4, n: 1 }, { t: `Sin síntomas (${T.resto} días)`, w: 1.6, n: 1 }], T.filas.map((f) => [f.n, pct(f.inf), pct(f.sup), pct(f.resto)]));
+      p.parrafo(`${notaTiempo(T)} Datos: Open-Meteo (CC BY 4.0) y CAMS, Copernicus.`);
+      p.tabla([{ t: 'Comienzo', w: 1.1 }, { t: 'Síntomas', w: 2.6 }, { t: 'Lugar', w: 1.5 }, { t: 'Cambios', w: 3.6 }], l.map((o) => [c(Tiempo.ini(o)), o.col === 'crisis' ? 'Crisis asmática' : sumaSintomas(o), o.lugar.n, Tiempo.deFicha(o).map((x) => x.txt).join(', ').replace(/\u2212/g, '-') || 'Sin cambios destacados']));
+    }
+  }
   const cols = columnasMes(R).slice(0, 8);
   if (incluye('meses')) p.seccion('Mes a mes');
   if (incluye('meses')) p.tabla([{ t: 'Mes', w: 1.6 }, ...cols.map((x) => ({ t: x.pdf || x.corto, w: 1.2, n: 1 }))], R.meses.map((m) => [`${M.mayus(M.MESES[m.m])}${typeof y === 'number' ? '' : ` ${m.y}`}`, ...cols.map((x) => x.v(m))]));
@@ -172,4 +190,4 @@ async function exportarPdf() {
   aviso('Informe guardado en Descargas', 3000);
 }
 
-(self.SALUT_V = self.SALUT_V || {}).informe = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).informe = 'v2';

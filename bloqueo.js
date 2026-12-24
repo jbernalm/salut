@@ -196,4 +196,4 @@ const Bloqueo = (() => {
 const validaFrase = (a, b) => ((a || '').length < 16 ? 'La frase tiene que tener 16 caracteres o más.' : a !== b ? 'Las dos frases no coinciden.' : '');
 const validaPin = (a, b) => (!/^\d{6}$/.test(a || '') ? 'El PIN tiene que tener 6 cifras.' : a !== b ? 'Los dos PIN no coinciden.' : '');
 
-(self.SALUT_V = self.SALUT_V || {}).bloqueo = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).bloqueo = 'v2';

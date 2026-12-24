@@ -1,9 +1,6 @@
 // La meua salut · ajustes: seguridad, Drive y Google Calendar, síntomas, copias y borrado
 'use strict';
 
-const AVISOS_CITA = [10080, 4320, 2880, 1440, 120, 60, 30], AVISOS_REC = [10080, 4320, 2880, 1440, 60];
-const textoAviso = (m) => (m === 10080 ? '1 semana antes' : m >= 1440 ? M.pl(m / 1440, 'día antes', 'días antes') : m >= 60 ? M.pl(m / 60, 'hora antes', 'horas antes') : `${m} min antes`);
-
 function aplicarTema() {
   const t = App.tema, oscuro = t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('meta[name="theme-color"]').content = oscuro ? '#121714' : '#ebdcc8';
@@ -13,7 +10,6 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTem
 
 function pintarAjustes() {
   const a = App.ajustes, ir = (acc, ic, t) => `<button class="fila-ir" data-accion="${acc}">${ico(ic)}<span>${t}</span>${ico('caret-right')}</button>`;
-  const avisos = (k, l, rec) => `<div class="chips varias">${l.map((m) => `<button class="chip${a[k].includes(m) ? ' activo' : ''}" data-accion="aviso-cal" data-k="${k}" data-m="${m}" aria-pressed="${a[k].includes(m)}">${rec && m === 60 ? 'El mismo día, a las 9:00' : textoAviso(m)}</button>`).join('')}</div>`;
   $('#p-ajustes').innerHTML = `
     <section class="bloque"><h3>${ico('palette')}Tema</h3><div class="chips varias">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([k, t]) => `<button class="chip${App.tema === k ? ' activo' : ''}" data-accion="tema" data-t="${k}">${t}</button>`).join('')}</div></section>
     <section class="bloque"><h3>${ico('shield-check')}Seguridad</h3><p>Todo está cifrado en este móvil, en la hoja y en Drive. La app se bloquea al abrirla y tras 5 minutos en segundo plano.</p>
@@ -23,9 +19,15 @@ function pintarAjustes() {
       <label class="campo"><span>Clave del script</span><input id="a-clave" type="password" value="${esc(a.clave)}" autocomplete="off"></label>
       <label class="interruptor"><span>Enviar los cambios solo</span><input type="checkbox" role="switch" id="a-auto"${a.auto ? ' checked' : ''}></label>
       <p id="estado-sync"></p><div class="botones"><button class="btn" data-accion="probar">Probar</button><button class="btn primario" data-accion="sync">Enviar ahora</button></div>${ir('ayuda', 'question', 'Cómo preparar la hoja')}</section>
-    <section class="bloque"><h3>${ico('bell')}Avisos de Google Calendar</h3><p>Los eventos se crean desde la hoja y solo dicen «Cita médica» o «Recoger medicación». Actívalos en cada cita, recogida o medicamento.</p>
-      <h4>Cita médica</h4>${avisos('avisosCita', AVISOS_CITA)}<h4>Recoger medicación</h4>${avisos('avisosRecogida', AVISOS_REC, true)}
+    <section class="bloque"><h3>${ico('bell')}Google Calendar</h3><p>Los eventos se crean desde la hoja: «🚑 Cita médica · especialista», «🚑 Recogida de medicación» y «🚑 Renovar recetas». Google ve esos títulos, pero nada más. El aviso llega a las 7:00 del día anterior.</p>
+      <label class="interruptor"><span>Avisar para renovar recetas<small>14 días antes de que acabe el plan de medicación, a las 7:00</small></span><input type="checkbox" role="switch" id="a-plan"${a.avisarPlan ? ' checked' : ''}></label>
       <label class="campo"><span>Recoger antes de que se acabe</span><select id="a-margen">${[0, 2, 3, 5, 7, 10, 15].map((d) => `<option value="${d}"${a.margen === d ? ' selected' : ''}>${d ? M.pl(d, 'día', 'días') + ' antes' : 'El mismo día'}</option>`).join('')}</select></label></section>
+    <section class="bloque"><h3>${ico('cloud-sun')}El tiempo</h3><label class="interruptor"><span>Registrar el tiempo con los síntomas<small>Se envían a Open-Meteo la fecha y una ubicación aproximada (1 km), nunca tus síntomas</small></span><input type="checkbox" role="switch" id="a-tiempo"${a.tiempo ? ' checked' : ''}></label>
+      ${!a.tiempo ? '' : `<h4>Lugares (el primero es el habitual)</h4>${Tiempo.lugares().map((l, i) => `<div class="paso">${ico('map-pin')}<span><b>${esc(l.n)}</b></span>${i ? `<button class="redondo" data-accion="lugar-habitual" data-i="${i}" aria-label="Hacer habitual ${esc(l.n)}">${ico('arrow-up')}</button>` : ''}<button class="redondo" data-accion="lugar-quitar" data-i="${i}" aria-label="Quitar ${esc(l.n)}">${ico('x')}</button></div>`).join('') || '<p>Ninguno. Guarda el lugar donde vives para poder comparar.</p>'}
+      <div class="botones"><button class="btn" data-accion="lugar-aqui">${ico('map-pin')}Estoy aquí</button><button class="btn" data-accion="lugar-buscar">${ico('magnifying-glass')}Buscar</button></div>
+      <h4>Cuenta como cambio brusco</h4><div class="dos">${[['hum', 'Humedad (puntos)'], ['temp', 'Temperatura (°C)'], ['pres', 'Presión (hPa)'], ['polen', 'Polen (granos/m³)'], ['polvo', 'Polvo (µg/m³)']].map(([k, t]) => `<label class="campo"><span>${t}</span><input data-umbral="${k}" type="text" inputmode="decimal" maxlength="5" value="${String(a.umbral[k]).replace('.', ',')}"></label>`).join('')}</div>
+      ${Tiempo.lugares().length && Tiempo.fichas().some((o) => !Tiempo.bien(o.lugar)) ? ir('tiempo-anteriores', 'clock', 'Completar los apuntes anteriores') : ''}
+      ${Tiempo.estado.error ? `<p><em class="alerta">${esc(Tiempo.estado.error)}</em></p>` : ''}<p>Datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Polen y polvo: CAMS, Copernicus.</p>`}</section>
     <section class="bloque">${ir('sintomas', 'wind', 'Lista de síntomas')}${ir('ayuda', 'question', 'Ayuda')}</section>
     <section class="bloque"><h3>${ico('floppy-disk')}Copia de seguridad</h3><p>Un archivo con todo, documentos incluidos, cifrado con tu frase. Se abre en la pantalla de inicio de un móvil nuevo.</p><button class="btn ancho" data-accion="exportar">${ico('upload-simple')}Exportar copia</button></section>
     <section class="bloque"><h3>${ico('hard-drives')}Datos de este móvil</h3><p id="espacio"></p><button class="btn-texto" data-accion="borrar-todo">${ico('trash')}Borrar los datos de este móvil</button></section>
@@ -33,6 +35,9 @@ function pintarAjustes() {
   ['url', 'clave'].forEach((k) => $('#a-' + k).addEventListener('input', (e) => { a[k] = e.target.value.trim(); App.guardarAjustes(); pintarNube(); }));
   $('#a-auto').addEventListener('change', (e) => { a.auto = e.target.checked; App.guardarAjustes(); Sync.programar(500); });
   $('#a-margen').addEventListener('change', (e) => { a.margen = Number(e.target.value); App.guardarAjustes(); Sync.programar(); });
+  $('#a-plan').addEventListener('change', (e) => { a.avisarPlan = e.target.checked; App.guardarAjustes(); Sync.programar(); });
+  $('#a-tiempo').addEventListener('change', (e) => { a.tiempo = e.target.checked; App.guardarAjustes(); const y = scrollY; pintarAjustes(); scrollTo(0, y); Tiempo.completar(); });
+  $$('[data-umbral]').forEach((i) => i.addEventListener('change', () => { const n = num(i.value); if (n > 0 && n <= 1000) { a.umbral[i.dataset.umbral] = n; App.guardarAjustes(); } else { i.value = String(a.umbral[i.dataset.umbral]).replace('.', ','); aviso('Pon un número mayor que cero.'); } }));
   pintarHuella(); pintarNube(); pintarEspacio();
 }
 async function pintarEspacio() {
@@ -164,4 +169,4 @@ async function accionSintoma(a, i) {
   pintarSintomas();
 }
 
-(self.SALUT_V = self.SALUT_V || {}).ajustes = 'v1';
+(self.SALUT_V = self.SALUT_V || {}).ajustes = 'v2';

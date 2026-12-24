@@ -6,8 +6,8 @@ const clonar = (o) => JSON.parse(JSON.stringify(o));
 const AJ = 'salut-ajustes', TEMA = 'salut-tema', BORR = 'salut-borrador';
 let colaAjustes = Promise.resolve();
 const App = {
-  VERSION: 'v1', listo: false, tema: 'auto',
-  ajustes: { url: '', clave: '', auto: true, ultimaSync: 0, criptoUrl: '', eventosEnviados: '', avisosCita: [1440, 120], avisosRecogida: [2880, 60], margen: 5, fuera: [] },
+  VERSION: 'v2', listo: false, tema: 'auto',
+  ajustes: { url: '', clave: '', auto: true, ultimaSync: 0, criptoUrl: '', eventosEnviados: '', margen: 5, fuera: [], avisarPlan: true, tiempo: true, umbral: { hum: 20, temp: 6, pres: 8, polen: 20, polvo: 50 } },
   guardarAjustes() {
     const d = clonar(this.ajustes);
     colaAjustes = colaAjustes.then(async () => { if (DB.clave()) localStorage.setItem(AJ, await Cripto.cifrar(DB.clave(), d, AJ)); }).catch((e) => aviso('No se pudieron guardar los ajustes: ' + e.message, 6000));
@@ -17,13 +17,14 @@ const App = {
 async function cargarAjustes() {
   let a = {};
   try { a = await Cripto.descifrar(DB.clave(), localStorage.getItem(AJ), AJ); } catch (e) { a = {}; }
-  const d = App.ajustes, minutos = (l, x) => (Array.isArray(l) ? l.filter((m) => Number.isInteger(m) && m >= 5 && m <= 40320).slice(0, 5) : x);
+  const d = App.ajustes;
   ['url', 'clave', 'criptoUrl', 'eventosEnviados'].forEach((k) => { if (typeof a[k] === 'string') d[k] = a[k]; });
   if (typeof a.auto === 'boolean') d.auto = a.auto;
   if (Number.isFinite(a.ultimaSync)) d.ultimaSync = a.ultimaSync;
   if (Number.isInteger(a.margen) && a.margen >= 0 && a.margen <= 60) d.margen = a.margen;
   if (Array.isArray(a.fuera)) d.fuera = a.fuera.filter((k) => Object.keys(SECCIONES).includes(k));
-  d.avisosCita = minutos(a.avisosCita, d.avisosCita); d.avisosRecogida = minutos(a.avisosRecogida, d.avisosRecogida);
+  ['avisarPlan', 'tiempo'].forEach((k) => { if (typeof a[k] === 'boolean') d[k] = a[k]; });
+  Object.keys(d.umbral).forEach((k) => { const n = a.umbral && a.umbral[k]; if (Number.isFinite(n) && n > 0 && n <= 1000) d.umbral[k] = n; });
 }
 
 const E = { mes: null, dia: M.hoy(), medId: null, verId: null, edit: null, original: '', nuevo: false, subidos: [], filtroDoc: '', buscaDoc: '', anio: new Date().getFullYear(), serie: 'inf', capa: 'todo', desde: '', hasta: '' };
@@ -179,7 +180,7 @@ async function apuntarUso(id, dia) {
 }
 async function anadir() {
   const b = (k, ic, t, c, d) => `<button data-r="${k}">${cuadro(ic, c, d)}${t}</button>`;
-  const r = await modal(`<h3>${M.larga(E.dia)}</h3><div class="rejilla">${b('epoca', 'wind', 'Síntomas', 0, 1)}${b('crisis', 'lightning', 'Crisis', 3)}${b('uso', 'inhalador', 'Uso puntual', 9)}${b('familia', 'stethoscope', 'Médico de familia', 9)}${b('alergologo', 'flower', 'Alergólogo', 2)}${b('urgencias', 'ambulance', 'Urgencias', 1)}${b('recogida', 'package', 'Recogida', 6)}${b('doc', 'files', 'Documento', 4)}${b('olvido', 'prohibit', 'Toma olvidada', 11)}</div>`);
+  const r = await modal(`<h3>${M.larga(E.dia)}</h3><div class="rejilla">${b('epoca', 'wind', 'Síntomas', 0, 1)}${b('crisis', 'lightning', 'Crisis', 3)}${b('uso', 'inhalador', 'Uso puntual', 9)}${b('familia', 'stethoscope', 'Médico de familia', 9)}${b('alergologo', 'flower', 'Alergólogo', 2)}${b('dermatologo', 'bandaids', 'Dermatólogo', 8)}${b('dentista', 'tooth', 'Dentista', 12)}${b('urgencias', 'ambulance', 'Urgencias', 1)}${b('recogida', 'package', 'Recogida', 6)}${b('doc', 'files', 'Documento', 4)}${b('olvido', 'prohibit', 'Toma olvidada', 11)}</div>`);
   if (r.v) nuevaFicha(M.CITAS[r.v] ? 'cita' : r.v, { clase: r.v });
 }
 const archivoVer = (el) => DB.get(E.verId).archivos[Number(el.dataset.i)];
@@ -215,15 +216,37 @@ const ACC = {
   serie(el) { E.serie = el.dataset.k; pintarInformes(); }, pdf: exportarPdf,
   ajustes: () => irA('ajustes'), ayuda: () => irA('ayuda'), sintomas: () => irA('sintomas'),
   tema(el) { App.tema = el.dataset.t; localStorage.setItem(TEMA, App.tema); aplicarTema(); pintarAjustes(); },
-  'aviso-cal'(el) {
-    const k = el.dataset.k, m = Number(el.dataset.m), l = App.ajustes[k];
-    if (!l.includes(m) && l.length >= 5) return aviso('Google Calendar admite 5 avisos como máximo.');
-    App.ajustes[k] = l.includes(m) ? l.filter((x) => x !== m) : l.concat(m).sort((a, b) => b - a);
-    App.guardarAjustes(); Sync.programar(); const y = scrollY; pintarAjustes(); scrollTo(0, y);
-  },
   'cambiar-pin': cambiarPin, 'cambiar-frase': cambiarFrase, bloquear: () => location.reload(), probar, exportar, 'borrar-todo': borrarTodo,
   sync: () => Sync.ahora({ manual: true }),
   nube() { if (Sync.configurado()) return Sync.ahora({ manual: true }); if (pila.length === 1) irA('ajustes'); aviso('Para guardar en Drive, pon la URL y la clave del script.'); },
+  async renovar(el) {
+    const r = M.renovaciones().find((x) => x.plan === el.dataset.plan);
+    if (!r) return;
+    const d = await modal(`<h3>Recetas renovadas</h3><p>El plan ${r.plan < M.hoy() ? 'acabó' : 'acaba'} el ${M.corta(r.plan)}. Marca las que hayas renovado y pon la fecha nueva.</p>${r.meds.map((m) => `<label class="marca"><input type="checkbox" name="${esc(m.id)}" checked><span>${esc(m.nombre)}</span></label>`).join('')}<label class="campo"><span>Nuevo fin del plan</span><input type="date" name="plan" min="${M.suma(M.hoy(), 1)}"></label>${siNo('Guardar')}`);
+    if (d.v !== 'si') return;
+    if (!M.esFecha(d.datos.plan) || d.datos.plan <= M.hoy()) return aviso('Pon una fecha futura para el fin del plan.', 4000);
+    const l = r.meds.filter((m) => d.datos[m.id]).map((m) => Object.assign(clonar(m), { plan: d.datos.plan }));
+    if (!l.length) return aviso('No has marcado ningún medicamento.');
+    await DB.guardar(l); mostrar(); aviso(`Plan renovado hasta el ${M.corta(d.datos.plan)}`, 3000);
+  },
+  async 'lugar-buscar'() { if (await buscarLugar()) { pintarAjustes(); Tiempo.completar(); } },
+  async 'lugar-aqui'() {
+    aviso('Buscando tu ubicación…', 20000);
+    let l;
+    try { l = await Tiempo.ubicar(); } catch (e) { return aviso(e.message, 5000); }
+    $('#aviso').classList.remove('ver');
+    const r = await modal(`<h3>Guardar este lugar</h3><label class="campo"><span>Nombre</span><input name="n" maxlength="40" placeholder="Casa" autocomplete="off"></label>${siNo('Guardar')}`);
+    if (r.v !== 'si') return;
+    await Tiempo.guardarLugares(Tiempo.lugares().filter((x) => !Tiempo.mismo(x, l)).concat({ n: r.datos.n.trim() || 'Casa', lat: l.lat, lon: l.lon })); pintarAjustes();
+  },
+  async 'lugar-habitual'(el) { const l = Tiempo.lugares(), x = l.splice(Number(el.dataset.i), 1); await Tiempo.guardarLugares(x.concat(l)); pintarAjustes(); },
+  async 'lugar-quitar'(el) { const l = Tiempo.lugares(); l.splice(Number(el.dataset.i), 1); await Tiempo.guardarLugares(l); pintarAjustes(); },
+  async 'tiempo-anteriores'() {
+    const h = Tiempo.lugares()[0], l = Tiempo.fichas().filter((o) => !Tiempo.bien(o.lugar));
+    if (!h || !(await confirmar('¿Completar los apuntes anteriores?', `Se buscará el tiempo de ${M.pl(l.length, 'apunte', 'apuntes')} como si hubieras estado en «${esc(h.n)}». Luego puedes cambiar el lugar en cada uno.`, 'Completar'))) return;
+    await DB.guardar(l.map((o) => Object.assign(clonar(o), { lugar: { n: h.n, lat: h.lat, lon: h.lon } })));
+    aviso('Buscando el tiempo…', 30000); await Tiempo.completar(); aviso(Tiempo.estado.error || 'Apuntes completados', 4000); pintarAjustes();
+  },
   'sint-nuevo': () => accionSintoma('nuevo', -1), 'sint-nombre': (el) => accionSintoma('nombre', Number(el.dataset.i)), 'sint-color': (el) => accionSintoma('color', Number(el.dataset.i)),
   'sint-subir': (el) => accionSintoma('subir', Number(el.dataset.i)), 'sint-bajar': (el) => accionSintoma('bajar', Number(el.dataset.i))
 };
@@ -284,7 +307,7 @@ async function iniciar() {
   const t = localStorage.getItem(TEMA);
   App.tema = ['auto', 'claro', 'oscuro'].includes(t) ? t : 'auto';
   aplicarTema();
-  const V = self.SALUT_V || {}, mal = ['iconos', 'cripto', 'db', 'modelo', 'archivos', 'sync', 'bloqueo', 'vistas', 'editores', 'informe', 'ajustes'].filter((k) => V[k] !== App.VERSION);
+  const V = self.SALUT_V || {}, mal = ['iconos', 'cripto', 'db', 'modelo', 'archivos', 'sync', 'bloqueo', 'vistas', 'editores', 'informe', 'ajustes', 'tiempo'].filter((k) => V[k] !== App.VERSION);
   if (mal.length) return fatal(`La app está a medio actualizar (${mal.join(', ')}). No se ha tocado ningún dato. Comprueba que subiste todos los archivos y vuelve a abrirla con conexión.`);
   let r;
   try {
@@ -301,6 +324,7 @@ async function iniciar() {
   mostrar(); pintarNube(); testigo();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   Sync.programar(1500);
+  setTimeout(Tiempo.completar, 2500);
   await recuperarBorrador();
 }
 function fatal(t) { const p = document.createElement('p'); p.className = 'fatal'; p.textContent = t; document.body.replaceChildren(p); }
